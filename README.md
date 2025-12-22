@@ -1,50 +1,105 @@
-# C++ HFT Order Book Implementation
+# C++ Limit Order Book (HFT-style)
 
-Some draft to how implement order book in C++ 23.
+A fast, single-threaded limit order book written in modern C++23.
 
-## Key Requierements
+This project started as a playground to explore how far you can push a matching engine on a single core using modern C++ and cache-friendly data structures.
 
-- Add Order: O(log M) if a new price level is created (where M is number of price levels), otherwise O(1) when adding to an existing price level.
-- Cancel Order: O(1) (using direct access via order ID to remove from its price-level list).
-- Execute Order: O(1) (removing the best order from the top of a list and updating pointers).
-- Best Bid/Offer Query: O(1) (maintained via pointers to highest buy and lowest sell).
+**Not for production usage!**
+
+## Key Requirements
+
+- realistic data structures, not some `bit-ultra-fast-hashmaps` that is not readable
+- as much as I can to get constant access and good cache locality
+- experiment, compare with different DS&A and choose the one here that the most optimal
+
+So think about it as the blueprint for potential production usage.
+
+### Operations & Complexities
+
+- [list operations here]
+
+## Features
+
+- Limit orders
+- Market orders
+- FIFO price-time priority
+- Partial fills
+- Order cancellation in O(1)
+- Unit tests
+
+
+### to-do
+
+- IOC / FOK / GTC
+- Concurrency support
+- Stop orders
+- Order modification
+- Market data queries
+- Iceberg orders
+- Self-trade prevention
+- Visualization
+
+
+## Demo video
+
+## How to Run?
+
+## Performance
+
+- [speed of order matching] after adding it orderbook
+- add it to orderbook
+- stress testing tests? results?
 
 ## Architecture
 
-TODO: describe this better
+### Current Implementation
 
-1. Hashmap
-2. **AVL Tree** for price levels, update BBO pointers on each insert/delete so those queries stay O(1).
-3. **BST** for price levels and **`std::unordered_map`** for quick ID lookups
-4. **van Emde tree** for price levels
+- price levels: `std::map<Price, OrderList>` (separate for bids/asks)
+- order queue: `std::list<Order>` per price level (FIFO)
+- order lookup: `std::unordered_map<OrderId, iterator>`
 
-- Separate container for bid and asks using either st::map or AVL tree
-- Each price level contains double linked list of orders (FIFO)
-- Hash table for orderID
+### Alternatives
+
+#### Price levels
+
+- Flat array + bitset - O(1) access, best for bounded prices (equities, futures)
+- `std::flat_map` - sorted vector, better cache locality than tree
+- AVL tree - strictly balanced, faster lookups than red-black tree, slower inserts
+- Skip list - probabilistic balancing, easier implementation, similar O(log M)
+- Min/Max heap** - O(1) best bid/ask, O(log M) insert/delete, poor for cancellation
+
+#### For order storage
+
+- `Boost.Intrusive list` - zero allocation overhead, 20-50% faster
+- `std::deque` - better cache locality but invalidates iterators on resize
+- Custom ring buffer - fixed size, pre-allocated, excellent cache performance
+- `std::vector` - best cache locality, but O(n) erase (not suitable for FIFO)
+
+Few words about `std::shared_ptr`. In a lot of implementations it is used but I have decidede to use `std::pmr`:
+
+- poor cache locality (objects scattered across heap)
+- false ownership: orderbook has single owner, not shared
+- atomic operations on every copy/destroy
+- two heap allocations per order (object, control block)
 
 
+## Concurrency
 
-SFINAE
-
-TODO: diagram
-
-### How to maange concurrency?
-
-### How did I realise that?
-
-- 
-
-## Testing and performance
-
-TODO: market data generator with different order types to measure throughtput
-
-
- 
-## Insipirations
+- global mutex is easy but poor scalability, single bottleenck, a huge overhead
+- RW Lock, writes are still slow
+- thread per symbol
+- SPSC Queue
 
 ## References
 
-- [Classics](https://web.archive.org/web/20110410160306/http://howtohft.wordpress.com:80/2011/02/15/how-to-build-a-fast-limit-order-book#:~:text=Add%20%E2%80%93%20O,1)
+### Articles
 
+- [How to Build a Fast Limit Order Book](https://web.archive.org/web/20110410160306/http://howtohft.wordpress.com:80/2011/02/15/how-to-build-a-fast-limit-order-book)
+- [Optimizing C++ Matching Engine: 100k → 150M orders/sec](https://medium.com/@kpiyush8826/how-i-optimized-a-c-matching-engine-from-100k-to-150-million-orders-per-second-35b2065fa4c0)
+- [Memory Pool Techniques in C++](https://medium.com/@threehappyer/memory-pool-techniques-in-c-79e01f6d2b19)
+- [Boost.Intrusive Containers](https://www.boost.org/doc/libs/latest/doc/html/intrusive.html)
 
-TODO: Other language implementations -- rust, go
+### Code
+
+- [Coding Jesus, Tomer Tzadok](https://github.com/Tzadiko/Orderbook)
+- [Ilya Tataurov](https://github.com/engineswap/orderbook)
