@@ -6,8 +6,6 @@ This project started as a playground to explore how far you can push a matching 
 
 **Not for production usage!**
 
-Done with FIFO queue and map lookup.
-
 ## Key Requirements
 
 - realistic data structures, not some `bit-ultra-fast-hashmaps` that is not readable
@@ -63,16 +61,18 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
+**Run demo:**
+
+```bash
+./build/demo
+```
+
 **Run tests:**
 
 ```bash
-./build/orderbook
-```
-
-**Run benchmark:**
-
-```bash
-./build/benchmark
+./build/tests                          
+./build/tests --gtest_filter="*Match*" 
+ctest --test-dir build                 
 ```
 
 ## Performance
