@@ -1,6 +1,14 @@
 #include "Orderbook.h"
 
-Orderbook::Orderbook() = default;
+Orderbook::Orderbook()
+    : buffer_{std::make_unique<unsigned char[]>(BUFFER_SIZE)}
+    , pool_{buffer_.get(), BUFFER_SIZE}
+    , bids_{&pool_}
+    , asks_{&pool_}
+    , orders_{&pool_}
+{
+}
+
 Orderbook::~Orderbook() = default;
 
 std::size_t Orderbook::Size() const
@@ -65,7 +73,7 @@ void Orderbook::MatchOrderAgainst(Order& order, Levels& levels, Trades& trades)
     {
         auto bestLevelIt = levels.begin();
         Price levelPrice = bestLevelIt->first;
-        OrderPointers& levelOrders = bestLevelIt->second;
+        auto& levelOrders = bestLevelIt->second;
 
         if (order.GetOrderType() == OrderType::Limit)
         {
@@ -78,32 +86,32 @@ void Orderbook::MatchOrderAgainst(Order& order, Levels& levels, Trades& trades)
 
         while (!order.IsFilled() && !levelOrders.empty())
         {
-            OrderPointer& maker = levelOrders.front();
+            Order& maker = levelOrders.front();
 
             Quantity matchQty = std::min(
                 order.GetRemainingQuantity(),
-                maker->GetRemainingQuantity()
+                maker.GetRemainingQuantity()
             );
 
             order.Fill(matchQty);
-            maker->Fill(matchQty);
+            maker.Fill(matchQty);
 
             Trade trade;
             if (isBuyer)
             {
                 trade.bid = TradeInfo{order.GetOrderId(), order.GetPrice(), matchQty};
-                trade.ask = TradeInfo{maker->GetOrderId(), maker->GetPrice(), matchQty};
+                trade.ask = TradeInfo{maker.GetOrderId(), maker.GetPrice(), matchQty};
             }
             else
             {
-                trade.bid = TradeInfo{maker->GetOrderId(), maker->GetPrice(), matchQty};
+                trade.bid = TradeInfo{maker.GetOrderId(), maker.GetPrice(), matchQty};
                 trade.ask = TradeInfo{order.GetOrderId(), order.GetPrice(), matchQty};
             }
             trades.push_back(trade);
 
-            if (maker->IsFilled())
+            if (maker.IsFilled())
             {
-                orders_.erase(maker->GetOrderId());
+                orders_.erase(maker.GetOrderId());
                 levelOrders.pop_front();
             }
         }
@@ -115,46 +123,42 @@ void Orderbook::MatchOrderAgainst(Order& order, Levels& levels, Trades& trades)
     }
 }
 
-template void Orderbook::MatchOrderAgainst<Orderbook::AskLevels>(Order&, AskLevels&, Trades&);
-template void Orderbook::MatchOrderAgainst<Orderbook::BidLevels>(Order&, BidLevels&, Trades&);
-
 void Orderbook::InsertOrder(Order order)
 {
     Price price = order.GetPrice();
     Side side = order.GetSide();
     OrderId orderId = order.GetOrderId();
 
-    OrderPointer orderPtr = std::make_shared<Order>(std::move(order));
-
     if (side == Side::Buy)
     {
-        OrderPointers& levelOrders = bids_[price];
-        levelOrders.push_back(orderPtr);
+        auto& levelOrders = bids_[price];
+        levelOrders.push_back(std::move(order));
 
         auto it = std::prev(levelOrders.end());
-        orders_[orderId] = OrderEntry{orderPtr, it};
+        orders_[orderId] = OrderEntry{it};
     }
     else
     {
-        OrderPointers& levelOrders = asks_[price];
-        levelOrders.push_back(orderPtr);
+        auto& levelOrders = asks_[price];
+        levelOrders.push_back(std::move(order));
 
         auto it = std::prev(levelOrders.end());
-        orders_[orderId] = OrderEntry{orderPtr, it};
+        orders_[orderId] = OrderEntry{it};
     }
 }
 
 void Orderbook::RemoveOrder(OrderId orderId, const OrderEntry& entry)
 {
-    Side side = entry.order->GetSide();
-    Price price = entry.order->GetPrice();
+    const Order& order = *entry.location;
+    Side side = order.GetSide();
+    Price price = order.GetPrice();
 
     if (side == Side::Buy)
     {
         auto levelIt = bids_.find(price);
         if (levelIt != bids_.end())
         {
-            OrderPointers& levelOrders = levelIt->second;
+            auto& levelOrders = levelIt->second;
             levelOrders.erase(entry.location);
 
             if (levelOrders.empty())
@@ -168,7 +172,7 @@ void Orderbook::RemoveOrder(OrderId orderId, const OrderEntry& entry)
         auto levelIt = asks_.find(price);
         if (levelIt != asks_.end())
         {
-            OrderPointers& levelOrders = levelIt->second;
+            auto& levelOrders = levelIt->second;
             levelOrders.erase(entry.location);
 
             if (levelOrders.empty())

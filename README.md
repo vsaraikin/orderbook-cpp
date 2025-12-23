@@ -1,10 +1,12 @@
-# C++ Limit Order Book (HFT-style)
+# C++ Limit Order Book
 
 A fast, single-threaded limit order book written in modern C++23.
 
 This project started as a playground to explore how far you can push a matching engine on a single core using modern C++ and cache-friendly data structures.
 
 **Not for production usage!**
+
+Done with FIFO queue and map lookup.
 
 ## Key Requirements
 
@@ -16,7 +18,13 @@ So think about it as the blueprint for potential production usage.
 
 ### Operations & Complexities
 
-- [list operations here]
+- **Add Order**: O(log M) for new price level, O(1) for existing level
+- **Cancel Order**: O(1) via direct iterator access
+- **Match Order**: O(K) where K = orders matched
+- **Best Bid/Ask**: O(1) via map.begin()
+- **Modify Order**: O(1) for quantity increase
+
+*M = number of active price levels, K = orders to match*
 
 ## Features
 
@@ -42,13 +50,52 @@ So think about it as the blueprint for potential production usage.
 
 ## Demo video
 
-## How to Run?
+## How to Run
+
+**Requirements:**
+- C++23 compiler (clang++ 15+ or g++ 12+)
+- CMake 3.27+
+
+**Build:**
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+```
+
+**Run tests:**
+
+```bash
+./build/orderbook
+```
+
+**Run benchmark:**
+
+```bash
+./build/benchmark
+```
 
 ## Performance
 
-- [speed of order matching] after adding it orderbook
-- add it to orderbook
-- stress testing tests? results?
+Results from `./build/benchmark`:
+
+| Operation            | Throughput    | Latency |
+|----------------------|---------------|---------|
+| Insert               | ~11M ops/sec  | 90ns    |
+| Cancel               | ~93M ops/sec  | 11ns    |
+| Match                | ~48M ops/sec  | 21ns    |
+| Best bid/ask queries | ~885M ops/sec | 1.2ns   |
+
+### Latency
+
+It measures avg time per single operations with all the overheads (allocation, lookups).
+
+Latency (ns/op) = (Total Time in ms × 1,000,000) / Number of Operations
+
+Example:
+- 100,000 insertions in 8.94ms
+- Latency = (8.94 × 1,000,000) / 100,000 = 89.4 ns/op
+
 
 ## Architecture
 

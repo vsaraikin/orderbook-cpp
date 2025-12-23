@@ -3,6 +3,7 @@
 #include <map>
 #include <unordered_map>
 #include <list>
+#include <memory_resource>
 
 #include "Types.h"
 #include "Order.h"
@@ -28,16 +29,19 @@ public:
 private:
     struct OrderEntry
     {
-        OrderPointer order;
         OrderPointers::iterator location;
     };
 
-    using BidLevels = std::map<Price, OrderPointers, std::greater<Price>>;
-    using AskLevels = std::map<Price, OrderPointers, std::less<Price>>;
+    static constexpr size_t BUFFER_SIZE = 64'000'000;
+    std::unique_ptr<unsigned char[]> buffer_;
+    std::pmr::monotonic_buffer_resource pool_;
+
+    using BidLevels = std::pmr::map<Price, std::pmr::list<Order>, std::greater<Price>>;
+    using AskLevels = std::pmr::map<Price, std::pmr::list<Order>, std::less<Price>>;
 
     BidLevels bids_;
     AskLevels asks_;
-    std::unordered_map<OrderId, OrderEntry> orders_;
+    std::pmr::unordered_map<OrderId, OrderEntry> orders_;
 
     bool CanMatch(Side side, Price price) const;
     void MatchOrder(Order& order, Trades& trades);

@@ -8,3 +8,8 @@ add_executable(orderbook
     main.cpp
     Orderbook.cpp
 )
+
+add_executable(benchmark
+    benchmark.cpp
+    Orderbook.cpp
+)
