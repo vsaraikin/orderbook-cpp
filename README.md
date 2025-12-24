@@ -54,25 +54,10 @@ So think about it as the blueprint for potential production usage.
 - C++23 compiler (clang++ 15+ or g++ 12+)
 - CMake 3.27+
 
-**Build:**
+**Quick start:**
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
-
-**Run demo:**
-
-```bash
-./build/demo
-```
-
-**Run tests:**
-
-```bash
-./build/tests                          
-./build/tests --gtest_filter="*Match*" 
-ctest --test-dir build                 
+make run
 ```
 
 ## Performance

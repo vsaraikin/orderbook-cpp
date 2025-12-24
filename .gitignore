@@ -5,4 +5,8 @@ build/
 Orderbook
 orderbook
 benchmark
+demo
+tests
 references
+compile_commands.json
+.cache
